@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saffron POS</title>
+
+<style>
+body{margin:0;font-family:'Segoe UI';background:#000;color:#fff}
+header{text-align:center;padding:20px;border-bottom:2px solid #c9a227}
+header h1{color:#c9a227;letter-spacing:3px}
+
+.container{display:flex;padding:20px;gap:20px}
+.left{flex:2;height:80vh;overflow:auto}
+.right{flex:1}
+
+.card{background:#111;border:1px solid #c9a227;border-radius:15px;padding:15px;margin-bottom:15px}
+
+.item{display:flex;justify-content:space-between;background:#1a1a1a;margin:10px 0;padding:12px;border-radius:10px}
+
+button{background:#c9a227;border:none;color:#000;padding:6px 10px;border-radius:6px;cursor:pointer}
+
+input,select{width:100%;padding:10px;margin:8px 0;background:#222;border:none;color:#fff;border-radius:8px}
+
+.modal{position:fixed;width:100%;height:100%;top:0;left:0;display:none;background:rgba(0,0,0,0.7);justify-content:center;align-items:center}
+.modal-box{background:#111;padding:20px;border-radius:10px;border:1px solid #c9a227}
+
+/* ✅ LIVE CART */
+.liveCart{
+position:fixed;
+right:20px;
+top:100px;
+width:260px;
+background:#111;
+border:1px solid #c9a227;
+padding:15px;
+border-radius:12px;
+max-height:300px;
+overflow:auto;
+}
+
+/* ================= MOBILE FRIENDLY ADDITIONS ================= */
+@media (max-width: 768px){
+
+.container{
+flex-direction:column;
+padding:10px;
+}
+
+.left{
+height:auto;
+max-height:none;
+}
+
+.right{
+width:100%;
+}
+
+.item{
+flex-direction:column;
+gap:10px;
+}
+
+.item div:last-child{
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+button{
+padding:10px;
+font-size:14px;
+}
+
+header h1{
+font-size:20px;
+}
+
+/* Move cart to bottom for mobile */
+.liveCart{
+position:fixed;
+bottom:0;
+left:0;
+right:0;
+top:auto;
+width:100%;
+max-height:200px;
+border-radius:15px 15px 0 0;
+z-index:999;
+}
+
+body{
+padding-bottom:220px; /* prevent overlap with cart */
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>SAFFRON FOOD</h1>
+</header>
+
+<!-- ✅ LIVE CART UI -->
+<div class="liveCart">
+<b>Live Cart</b><hr>
+<div id="cartItems"></div>
+<b>Total: ₹<span id="cartTotal">0</span></b>
+</div>
+
+<div class="container">
+
+<div class="left card" id="menu"></div>
+
+<div class="right">
+<div class="card">
+
+<h3>Create Order</h3>
+
+<input id="name" placeholder="Client Name">
+<input id="address" placeholder="Address">
+<input id="phone" placeholder="Phone Number">
+
+<select id="payment">
+<option>Cash</option>
+<option>Online</option>
+</select>
+
+<input id="discount" type="number" placeholder="Discount %" oninput="calc()">
+
+<h3>Total: ₹<span id="total">0</span></h3>
+
+<button onclick="placeOrder()">PLACE ORDER</button>
+<button onclick="downloadExcel()">Download Excel</button>
+<button onclick="showStats()">DTD / MTD</button>
+
+</div>
+</div>
+
+</div>
+
+<div class="modal" id="modal">
+<div class="modal-box">
+<h3>Select Type</h3>
+<button onclick="selectType('half')">Half</button>
+<button onclick="selectType('full')">Full</button>
+</div>
+</div>
+
+<script>
+
+const menuDiv = document.getElementById('menu');
+const discount = document.getElementById('discount');
+const totalSpan = document.getElementById('total');
+
+const nameInput = document.getElementById('name');
+const phoneInput = document.getElementById('phone');
+
+const menu=[
+{name:"Aloo tikki burger",half:39,full:39},
+{name:"Classic veg burger",half:49,full:49},
+{name:"Veg cheese burger",half:59,full:59},
+{name:"Double patty veg burger",half:79,full:79},
+{name:"Saffron Burger",half:99,full:99},
+
+{name:"French fries",half:45,full:79},
+{name:"Chilli potato",half:59,full:109},
+{name:"Honey chilli potato",half:69,full:119},
+
+{name:"Plain Veg Noodles",half:59,full:109},
+{name:"Veg Hakka Noodles",half:69,full:119},
+{name:"Veg Schezwan Noodles",half:79,full:139},
+{name:"Veg Chilli Garlic Noodle",half:89,full:159},
+
+{name:"Aloo Grilled sandwich",half:49,full:49},
+{name:"Veg grilled sandwich",half:69,full:69},
+{name:"Veg cheese grilled sandwich",half:79,full:79},
+{name:"Cheese Corn Grilled Sandwich",half:89,full:89},
+{name:"Paneer & cheese Grilled Sandwich",half:99,full:99},
+
+{name:"veg Red sauce pasta",half:59,full:59},
+{name:"veg white sauce pasta",half:69,full:69},
+
+{name:"veg momos steam",half:39,full:69},
+{name:"veg momos fried",half:49,full:79},
+{name:"paneer momos steam",half:49,full:89},
+{name:"paneer momos fried",half:69,full:119},
+
+{name:"Aloo paratha",half:49,full:49},
+{name:"Aloo pyaz paratha",half:59,full:59},
+{name:"Gobhi paratha",half:69,full:69},
+{name:"paneer paratha",half:79,full:79},
+
+{name:"Plain maggi",half:39,full:39},
+{name:"Veg maggi",half:49,full:49},
+
+{name:"Veg fried rice",half:59,full:109},
+{name:"Classic spicy veg fried rice",half:69,full:119},
+{name:"veg schezwan fried rice",half:79,full:149},
+
+{name:"Cold coffee",half:59,full:59},
+{name:"Sweet lassi",half:49,full:49}
+];
+
+let order={},selected;
+
+function render(){
+let html="";
+menu.forEach((m,i)=>{
+html+=`<div class='item'>
+<div>${m.name}<br>₹${m.half}/${m.full}</div>
+<div>
+<button onclick='dec(${i})'>-</button>
+<span id='q${i}'>0</span>
+<button onclick='add(${i})'>+</button>
+</div>
+</div>`;
+});
+menuDiv.innerHTML=html;
+}
+
+function add(i){
+let m=menu[i];
+if(m.half!==m.full){
+selected=i;
+modal.style.display='flex';
+}else{
+if(!order[i]) order[i]={qty:0,type:'full'};
+order[i].qty++;
+update(i);
+}
+}
+
+function selectType(t){
+if(!order[selected]) order[selected]={qty:0,type:t};
+order[selected].qty++;
+order[selected].type=t;
+modal.style.display='none';
+update(selected);
+}
+
+function dec(i){
+if(order[i]){
+order[i].qty--;
+if(order[i].qty<=0) delete order[i];
+}
+update(i);
+}
+
+function update(i){
+document.getElementById('q'+i).innerText=order[i]?order[i].qty:0;
+calc();
+updateCart();
+}
+
+function calc(){
+let total=0;
+Object.keys(order).forEach(i=>{
+let m=menu[i],o=order[i];
+let p=o.type==='full'?m.full:m.half;
+ total+=p*o.qty;
+});
+let d=parseFloat(discount.value)||0;
+ total-=total*d/100;
+ total=Math.round(total);
+ totalSpan.innerText=total;
+ document.getElementById('cartTotal').innerText=total;
+}
+
+function updateCart(){
+let html="";
+Object.keys(order).forEach(i=>{
+let m=menu[i],o=order[i];
+html+=`${m.name} (${o.type}) x${o.qty}<br>`;
+});
+document.getElementById('cartItems').innerHTML=html;
+}
+
+function placeOrder(){
+let phone=phoneInput.value;
+let total=totalSpan.innerText;
+
+let bill="SAFFRON FOOD\n\nOrder Summary:\n";
+
+Object.keys(order).forEach(i=>{
+let m=menu[i],o=order[i];
+let p=o.type==='full'?m.full:m.half;
+bill+=`${m.name} ${o.type} *${o.qty}=₹${p*o.qty}\n`;
+});
+
+let ref=localStorage.getItem('ref')||1;
+bill+=`\nTotal: ₹${total}\nReferral Code: Saffron${ref}\nThanks for visiting ❤️`;
+
+localStorage.setItem('ref',parseInt(ref)+1);
+
+window.location.href=`https://web.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(bill)}`;
+
+saveOrder("",phone,total);
+reset();
+}
+
+function saveOrder(name,phone,total){
+let arr=JSON.parse(localStorage.getItem('orders')||"[]");
+arr.push({name,phone,total,date:new Date().toISOString()});
+localStorage.setItem('orders',JSON.stringify(arr));
+}
+
+function showStats(){
+let data=JSON.parse(localStorage.getItem('orders')||"[]");
+let today=new Date().toDateString();
+let month=new Date().getMonth();
+let dtd=0,mtd=0;
+
+data.forEach(o=>{
+let d=new Date(o.date);
+if(d.toDateString()===today) dtd+=parseInt(o.total||0);
+if(d.getMonth()===month) mtd+=parseInt(o.total||0);
+});
+
+alert("📊 SALES REPORT\n\nToday: ₹"+dtd+"\nMonth: ₹"+mtd);
+}
+
+function downloadExcel(){
+let arr=JSON.parse(localStorage.getItem('orders')||"[]");
+let csv="Name,Phone,Total,Date\n";
+arr.forEach(r=>{csv+=`${r.name},${r.phone},${r.total},${r.date}\n`;});
+let blob=new Blob([csv],{type:"text/csv"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="sales.csv";
+a.click();
+}
+
+function reset(){
+order={};
+render();
+totalSpan.innerText=0;
+document.getElementById('cartItems').innerHTML="";
+document.getElementById('cartTotal').innerText=0;
+}
+
+render();
+
+</script>
+
+</body>
+</html>
